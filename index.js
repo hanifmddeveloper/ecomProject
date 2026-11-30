@@ -6,6 +6,7 @@ const mongoose = require('mongoose')
 const { log } = require('node:console')
 const rouer = express.Router()
 const dbConnection = require('./config/dbConnection')
+const authRouter = require('./routes/authrouter')
 const usreRouter = require('./routes/userRouter')
 const adminRouter = require('./routes/adminRouter')
 const vendorRouter = require('./routes/vendorRouter')
@@ -22,6 +23,8 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(express.urlencoded({ extended: true }));
 dbConnection()
 
+
+app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/user',usreRouter)
 app.use('/api/v1/admin',adminRouter)
 app.use('/api/v1/vendor',vendorRouter)

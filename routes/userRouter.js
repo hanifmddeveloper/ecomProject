@@ -1,9 +1,9 @@
 const express = require('express')
 const _ = express.Router()
 const {getAllUser} = require('../controllers/userController')
-const {getAllProduct,getSingleProduct}= require('../controllers/productController')
+const {getAllProduct,getSingleProduct,ratingController}= require('../controllers/productController')
 const { getAllCategory, getAllSubCategory, getAllCategoryWiseSubCategory, getAllOwnerWiseCategory } = require('../controllers/vendorController')
-const { createCard,increDecre,getCard } = require('../controllers/cardController')
+const { createCart,increDecre,getCart } = require('../controllers/cartController')
 const { paymentController, paymentVerify,reOrder } = require('../controllers/paymentController')
 
 // _.get('/allusers',getAllUser)
@@ -391,9 +391,9 @@ _.get('/all/user/:id/category', getAllOwnerWiseCategory)
  *       500:
  *         description: Internal server error
  */
-_.post('/create/cart', createCard);
+_.post('/create/cart', createCart);
 
-// add to card
+// add to cart
 /**
  * @swagger
  * /api/cart/cart/incredecre:
@@ -449,7 +449,7 @@ _.post('/cart/incredecre', increDecre);
  *       500:
  *         description: Internal server error
  */
-_.get('/get/cart', getCard);
+_.get('/get/cart', getCart);
 
 
 // payment
@@ -579,6 +579,11 @@ _.post('/reorder', reOrder);
  *         description: Internal server error
  */
 _.get('/payment/verify/:id', paymentVerify);
+
+
+// Rating
+
+_.post('/rating',ratingController)
 
 
 

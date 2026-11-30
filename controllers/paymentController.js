@@ -1,5 +1,5 @@
 let axios = require('axios');
-let Card = require('../models/cardSchema')
+let Cart = require('../models/cartSchema')
 let Product = require('../models/productSchema')
 let Coupon = require('../models/couponSchema')
 let Order = require('../models/orderSchema')
@@ -10,7 +10,7 @@ let paymentController = async (req,res) => {
   let{desc,cus_name,cus_email,cus_add1,cus_add2,cus_city,cus_state,cus_postcode,cus_phone,owner,coupon} = req.body
 
   
-  let findCart = await Card.find({owner: owner}).populate('productId').lean()
+  let findCart = await Cart.find({owner: owner}).populate('productId').lean()
 
 
   let total = 0
@@ -28,6 +28,12 @@ let paymentController = async (req,res) => {
 
   if(coupon){
     let existingCoupon = await Coupon.findOne({code: coupon})
+    if(!existingCoupon){
+      return res.status(404).json({
+        success: false,
+        message: "Coupon not found"
+      })
+    }
     if(total < existingCoupon.minimumAmount){
       return res.status(400).json({
         success: false,
@@ -40,8 +46,7 @@ let paymentController = async (req,res) => {
         total = +total - afterDiscount
 
       }else{
-        let afterDiscount = item.productId.price - existingCoupon.couponAmount
-        total = +total - afterDiscount
+        total = Math.max(0, total - existingCoupon.couponAmount)
       }
   }
   const tran_id = Date.now()
@@ -107,9 +112,18 @@ let paymentController = async (req,res) => {
 
 // payment verify
 let paymentVerify = async (req,res) => {
-  let {id,owner} = req.params
+  let {id} = req.params
 
-  const response = await axios.get(
+  let order = await Order.findOne({tran_id: id})
+  if(!order){
+    return res.status(404).json({
+      success: false,
+      message: "Payment or transaction not found"
+    })
+  }
+
+  try {
+    const response = await axios.get(
       `https://sandbox.aamarpay.com/api/v1/trxcheck/request.php?request_id=${id}&store_id=aamarpaytest&signature_key=dbb74894e82415a2f7ff0ec3a97e4183&type=json`,
 
       {
@@ -119,57 +133,69 @@ let paymentVerify = async (req,res) => {
       }
     );
 
-    console.log("response",response)
-
     if(response.data.pay_status == "Successful"){
-      let data = await Order.findOneAndUpdate({tran_id: id},{status: "PAID"})
-      await Cart.deleteMany({owner: owner})
+      await Order.findOneAndUpdate({tran_id: id},{status: "PAID"})
+      await Cart.deleteMany({owner: order.owner})
 
     }else if(response.data.pay_status == "Failed"){
-      let data = await Order.findOneAndUpdate({tran_id: id},{status: "FAILED"})
+      await Order.findOneAndUpdate({tran_id: id},{status: "FAILED"})
     }
 
     res.status(200).json({
       success: true,
       message: "Updated"
     })
+  } catch (error) {
+    console.error("Payment Verification Error:", error.response?.data || error.message)
+    return res.status(500).json({
+      success: false,
+      message: "Payment verification failed",
+      error: error.response?.data || error.message
+    })
+  }
 }
 // reorder 
 let reOrder = async (req,res ) =>{
-  let { orderId} = req.body;  
-  let orderData = await Order.findOne({_id: orderId})
+  let { orderId} = req.body;
+  let orderData = await Order.findOne({_id: orderId}).lean()
    if (!orderData) {
       return res.status(404).json({
         success: false,
         message: "Order not found"
       });
     }
-  orderData.products.map(async(item)=>{
-    let existingProduct = await Product.findOne({_id: item.productId._id})
-    console.log("existing Product", existingProduct.stock >= item.quantity)
-    if(existingProduct.stock >= item.quantity){
-      let existingCard = await Card.findOne({productId: item.productId._id, owner: item.owner})
-      if(existingCard){
-      existingCard.quantity = existingCard.quantity + item.quantity
-      existingCard.save()
+  for (const item of orderData.products || []) {
+    let productId = item.productId?._id || item.productId
+    let existingProduct = await Product.findOne({_id: productId})
+    if(existingProduct && existingProduct.stock >= item.quantity){
+      let existingCart = await Cart.findOne({productId: productId, owner: orderData.owner})
+      if(existingCart){
+        let quantity = existingCart.quantity + item.quantity
+        if(quantity <= existingProduct.stock){
+          existingCart.quantity = quantity
+          await existingCart.save()
+        }
       }else{
-      let reorder = new Card({
-      productId: item.productId._id,
-      quantity: item.quantity,
-      owner: item.owner
-    })
-     reorder.save()
+        await Cart.create({
+          productId: productId,
+          quantity: item.quantity,
+          owner: orderData.owner
+        })
+      }
     }
-  }
-})
-  if (reorderProducts.length > 0) {
-    await Card.insertMany(reorderProducts);
   }
       return res.status(200).json({
       success: true,
       message: "Product successfully added to cart"
     });
 }
+
+// 
+
+
+
+
+// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 //  for payment postman body
 // {

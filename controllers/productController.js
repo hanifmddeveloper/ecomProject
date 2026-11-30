@@ -438,6 +438,12 @@ let getSingleProduct = async (req, res) => {
       product: product
     });   
 }
+// rating 
+let ratingController = async(req,res)=>{
+  let {user,profuctId} = req.body
+  
+
+}
 
 
 
@@ -445,4 +451,4 @@ let getSingleProduct = async (req, res) => {
 
 
 
-module.exports={createPorduct,getAllProduct,getSingleProducts,getProductsByOwner,getProductsByCategory,getProductsBySubCategory,deleteProduct,bulkProducrUpload,exportProductsExcel,updateProduct,deleteMultipleImages,getSingleProduct}
+module.exports={createPorduct,getAllProduct,getSingleProducts,getProductsByOwner,getProductsByCategory,getProductsBySubCategory,deleteProduct,bulkProducrUpload,exportProductsExcel,updateProduct,deleteMultipleImages,getSingleProduct,ratingController}
