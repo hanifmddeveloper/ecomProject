@@ -11,12 +11,13 @@ const authRouter = require('./routes/authrouter');
 const userRouter = require('./routes/userRouter');
 const adminRouter = require('./routes/adminRouter');
 const vendorRouter = require('./routes/vendorRouter');
-
+const cors = require ('cors')
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 
 // Middleware
 app.use(express.json());
+app.use(cors())
 app.use(express.urlencoded({ extended: true }));
 
 // Database Connection
